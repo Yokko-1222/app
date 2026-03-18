@@ -1,144 +1,128 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>フリーキックゲーム</title>
-  <style>
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: linear-gradient(#4facfe, #00f2fe);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-    }
-
-    .game {
-      text-align: center;
-      background: white;
-      padding: 20px;
-      border-radius: 20px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-    }
-
-    canvas {
-      background: #87ceeb;
-      border-radius: 10px;
-      margin-top: 10px;
-    }
-
-    button {
-      margin-top: 10px;
-      padding: 10px 20px;
-      border: none;
-      border-radius: 10px;
-      background: #4facfe;
-      color: white;
-      font-size: 16px;
-      cursor: pointer;
-    }
-
-    button:hover {
-      background: #00c6ff;
-    }
-  </style>
+<meta charset="UTF-8">
+<title>フリーキックゲーム</title>
+<style>
+  body {
+    margin: 0;
+    background: #2e7d32;
+    font-family: Arial, sans-serif;
+    color: white;
+    text-align: center;
+  }
+  canvas {
+    background: #4caf50;
+    display: block;
+    margin: 20px auto;
+    border: 3px solid white;
+  }
+  #info {
+    margin-top: 10px;
+  }
+</style>
 </head>
 <body>
-
-<div class="game">
-  <h1>⚽ フリーキックゲーム</h1>
-  <p>クリックでシュート！ゴールを狙え！</p>
-  <canvas id="canvas" width="400" height="500"></canvas>
-  <br>
-  <button onclick="resetGame()">リセット</button>
-  <p id="result"></p>
-</div>
+<h1>⚽ フリーキックゲーム</h1>
+<p>ドラッグで方向と強さを決めてシュート！</p>
+<canvas id="game" width="800" height="400"></canvas>
+<div id="info">スコア: <span id="score">0</span></div>
 
 <script>
-const canvas = document.getElementById("canvas");
+const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
-let ball = { x: 200, y: 400, r: 10, dx: 0, dy: 0, moving: false };
-let goal = { x: 120, y: 50, w: 160, h: 20 };
+let ball = { x: 100, y: 200, r: 10, vx: 0, vy: 0, moving: false };
+let goal = { x: 700, y: 120, w: 80, h: 160 };
+let score = 0;
 
-function drawGoal() {
-  ctx.fillStyle = "white";
-  ctx.fillRect(goal.x, goal.y, goal.w, goal.h);
+let dragging = false;
+let start = null;
+
+canvas.addEventListener("mousedown", e => {
+  if (!ball.moving) {
+    dragging = true;
+    start = { x: e.offsetX, y: e.offsetY };
+  }
+});
+
+canvas.addEventListener("mouseup", e => {
+  if (dragging) {
+    dragging = false;
+    let dx = start.x - e.offsetX;
+    let dy = start.y - e.offsetY;
+    ball.vx = dx * 0.1;
+    ball.vy = dy * 0.1;
+    ball.moving = true;
+  }
+});
+
+function update() {
+  if (ball.moving) {
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    ball.vx *= 0.98;
+    ball.vy *= 0.98;
+
+    if (Math.abs(ball.vx) < 0.1 && Math.abs(ball.vy) < 0.1) {
+      resetBall();
+    }
+
+    // ゴール判定
+    if (
+      ball.x > goal.x &&
+      ball.x < goal.x + goal.w &&
+      ball.y > goal.y &&
+      ball.y < goal.y + goal.h
+    ) {
+      score++;
+      document.getElementById("score").textContent = score;
+      resetBall();
+    }
+  }
 }
 
-function drawBall() {
+function resetBall() {
+  ball.x = 100;
+  ball.y = 200;
+  ball.vx = 0;
+  ball.vy = 0;
+  ball.moving = false;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // ゴール
+  ctx.fillStyle = "white";
+  ctx.fillRect(goal.x, goal.y, goal.w, goal.h);
+
+  // ボール
   ctx.beginPath();
   ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
   ctx.fillStyle = "black";
   ctx.fill();
-}
 
-function drawField() {
-  ctx.fillStyle = "#2ecc71";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-}
-
-function update() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  drawField();
-  drawGoal();
-  drawBall();
-
-  if (ball.moving) {
-    ball.x += ball.dx;
-    ball.y += ball.dy;
-
-    // ゴール判定
-    if (
-      ball.y <= goal.y + goal.h &&
-      ball.x > goal.x &&
-      ball.x < goal.x + goal.w
-    ) {
-      document.getElementById("result").textContent = "ゴール！！！🎉";
-      ball.moving = false;
-    }
-
-    // 外れ
-    if (ball.y < 0 || ball.x < 0 || ball.x > canvas.width) {
-      document.getElementById("result").textContent = "はずれ...";
-      ball.moving = false;
-    }
+  // ドラッグライン
+  if (dragging && start) {
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(ball.x, ball.y);
+    ctx.strokeStyle = "yellow";
+    ctx.stroke();
   }
-
-  requestAnimationFrame(update);
 }
 
-canvas.addEventListener("click", (e) => {
-  if (ball.moving) return;
-
-  const rect = canvas.getBoundingClientRect();
-  const targetX = e.clientX - rect.left;
-  const targetY = e.clientY - rect.top;
-
-  const dx = targetX - ball.x;
-  const dy = targetY - ball.y;
-
-  const speed = 5;
-  const dist = Math.sqrt(dx * dx + dy * dy);
-
-  ball.dx = (dx / dist) * speed;
-  ball.dy = (dy / dist) * speed;
-  ball.moving = true;
-
-  document.getElementById("result").textContent = "";
-});
-
-function resetGame() {
-  ball.x = 200;
-  ball.y = 400;
-  ball.moving = false;
-  document.getElementById("result").textContent = "";
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
 }
 
-update();
+loop();
 </script>
-
 </body>
 </html>
+
+ 
